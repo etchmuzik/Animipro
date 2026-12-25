@@ -7,7 +7,7 @@ import { motion, AnimatePresence } from 'framer-motion'
 import {
   ArrowRight, Check, Menu, X, Star, Users, Calendar,
   BarChart3, Bell, Shield, ChevronRight, Building2,
-  TrendingUp, Globe, Zap, CheckCircle2, Phone, Mail,
+  TrendingUp, Globe, Zap, CheckCircle2, Mail,
   LayoutDashboard, ClipboardList, Megaphone, PartyPopper,
   Activity, UserCheck, BarChart2, CalendarCheck,
   MapPin, Waves, Fish, Palmtree, Anchor, Sunset,
@@ -1707,7 +1707,6 @@ function ContactSection() {
             </p>
             <div className="space-y-5">
               {[
-                { icon: Phone,     label: 'WhatsApp',  value: '+20 100 000 0000',          href: 'https://wa.me/20100000000' },
                 { icon: Mail,      label: 'Email',     value: 'sales@animipro.online',          href: 'mailto:sales@animipro.online' },
                 { icon: Building2, label: 'Offices',   value: 'Sharm El Sheikh & Hurghada', href: undefined },
               ].map(c => (
