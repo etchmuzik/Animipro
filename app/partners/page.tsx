@@ -5,14 +5,15 @@ import Link from 'next/link'
 import { motion } from 'framer-motion'
 import {
   ArrowLeft, ArrowRight, Sun, Building2, Globe2, Code2,
-  Sparkles, CheckCircle2,
+  Sparkles, CheckCircle2, Mail,
 } from 'lucide-react'
 import { PWAInstallPrompt } from '@/components/pwa-install-prompt'
 import { LanguageSwitcher } from '@/components/language-switcher'
 import {
   addPartnerApplication, type PartnerTier,
 } from '@/lib/partner-applications'
-import { useTranslation } from '@/lib/i18n'
+import { translate, useTranslation } from '@/lib/i18n'
+import { field, salesMailto } from '@/lib/sales-email'
 import { cn } from '@/lib/utils'
 
 // Same brand-law curve as the homepage hero and careers page.
@@ -103,6 +104,7 @@ function ApplyForm({ initialTier }: { initialTier: PartnerTier }) {
   const [form, setForm] = useState<FormState>({ ...EMPTY_FORM, tier: initialTier })
   const [submitting, setSubmitting] = useState(false)
   const [sent, setSent] = useState(false)
+  const [mailto, setMailto] = useState('')
   const [error, setError] = useState<string | null>(null)
 
   const canSubmit =
@@ -113,6 +115,27 @@ function ApplyForm({ initialTier }: { initialTier: PartnerTier }) {
 
   function update<K extends keyof FormState>(key: K, value: FormState[K]) {
     setForm(prev => ({ ...prev, [key]: value }))
+  }
+
+  // Labels stay in English whatever language the visitor reads, so the sales
+  // inbox gets the same layout every time.
+  function buildMailto() {
+    const tier = TIERS.find(item => item.id === form.tier)
+    return salesMailto(`Partner application: ${field(form.companyName)}`, [
+      'New partner application from animipro.online',
+      '',
+      `Company: ${field(form.companyName)}`,
+      `Name: ${field(form.contactName)}`,
+      `Email: ${field(form.email)}`,
+      `WhatsApp / phone: ${field(form.phone)}`,
+      `Country: ${field(form.country)}`,
+      `Hotels served today: ${field(form.hotelsServed)}`,
+      `Partner tier: ${tier ? translate('en', tier.nameKey) : form.tier}`,
+      `Website: ${field(form.websiteUrl)}`,
+      '',
+      'How they would sell Animipro:',
+      field(form.pitch, 1000),
+    ])
   }
 
   function handleSubmit(e: React.FormEvent) {
@@ -132,7 +155,10 @@ function ApplyForm({ initialTier }: { initialTier: PartnerTier }) {
         pitch: form.pitch.trim(),
         websiteUrl: form.websiteUrl.trim() || undefined,
       })
+      const link = buildMailto()
+      setMailto(link)
       setSent(true)
+      window.location.href = link
     } catch {
       setError(t('partners.formError'))
       setSubmitting(false)
@@ -142,22 +168,29 @@ function ApplyForm({ initialTier }: { initialTier: PartnerTier }) {
   if (sent) {
     return (
       <div className="rounded-3xl bg-white/80 ring-1 ring-[oklch(0.5_0.1_212_/_0.15)] p-8 sm:p-10 text-center shadow-[0_24px_60px_-30px_oklch(0.3_0.05_220_/_0.4)]">
-        <div className="mx-auto mb-5 grid h-16 w-16 place-items-center rounded-full bg-[oklch(0.7_0.16_150_/_0.15)] ring-2 ring-[oklch(0.65_0.16_150_/_0.3)]">
-          <CheckCircle2 className="h-8 w-8 text-[oklch(0.55_0.15_150)]" />
+        <div className="mx-auto mb-5 grid h-16 w-16 place-items-center rounded-full bg-[oklch(0.5_0.1_212_/_0.06)] ring-2 ring-[oklch(0.5_0.1_212_/_0.15)]">
+          <Mail className="h-8 w-8 text-[oklch(0.5_0.1_212)]" />
         </div>
-        <h3 className="font-display text-2xl font-extrabold text-[oklch(0.27_0.055_220)]">{t('partners.successTitle')}</h3>
+        <h3 className="font-display text-2xl font-extrabold text-[oklch(0.27_0.055_220)]">{t('partners.notSentTitle')}</h3>
         <p className="mt-3 text-[oklch(0.42_0.03_220)] leading-relaxed max-w-md mx-auto">
-          {t('partners.successBody', { name: form.contactName })}
+          {t('partners.notSentBody', { name: form.contactName.trim() })}
         </p>
+        <p className="mt-2 text-sm text-[oklch(0.5_0.03_220)]">{t('partners.nothingOpened')}</p>
         <div className="mt-7 flex flex-col sm:flex-row items-center justify-center gap-3">
-          <button
-            onClick={() => { setForm({ ...EMPTY_FORM, tier: initialTier }); setSubmitting(false); setSent(false) }}
+          <a
+            href={mailto}
             className="rounded-2xl bg-[oklch(0.5_0.1_212)] px-6 py-3 text-sm font-bold text-white transition-colors hover:bg-[oklch(0.45_0.1_212)]"
           >
-            {t('partners.successAgain')}
+            {t('partners.openAgain')}
+          </a>
+          <button
+            onClick={() => { setSubmitting(false); setSent(false) }}
+            className="text-sm font-semibold text-[oklch(0.42_0.03_220)] hover:text-[oklch(0.27_0.055_220)] transition-colors"
+          >
+            {t('partners.changeDetails')}
           </button>
           <Link href="/" className="text-sm font-semibold text-[oklch(0.42_0.03_220)] hover:text-[oklch(0.27_0.055_220)] transition-colors">
-            {t('partners.successHome')}
+            {t('partners.backHome')}
           </Link>
         </div>
       </div>
@@ -221,6 +254,7 @@ function ApplyForm({ initialTier }: { initialTier: PartnerTier }) {
         <textarea
           id="pa-pitch"
           rows={4}
+          maxLength={1000}
           className={cn(fieldCls, 'resize-none')}
           value={form.pitch}
           onChange={e => update('pitch', e.target.value)}
@@ -235,11 +269,11 @@ function ApplyForm({ initialTier }: { initialTier: PartnerTier }) {
         disabled={!canSubmit}
         className="group mt-6 flex w-full items-center justify-center gap-2 rounded-2xl bg-[oklch(0.5_0.1_212)] px-7 py-4 text-base font-bold text-white shadow-[0_14px_30px_-12px_oklch(0.5_0.1_212_/_0.7)] transition-all hover:bg-[oklch(0.45_0.1_212)] active:translate-y-px disabled:cursor-not-allowed disabled:opacity-50"
       >
-        {submitting ? t('partners.formSubmitting') : t('partners.formSubmit')}
+        {t('partners.formSubmit')}
         {!submitting && <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-1" />}
       </button>
       <p className="mt-3 text-center text-mini text-[oklch(0.55_0.03_220)]">
-        {t('partners.formDemoNote')}
+        {t('partners.formNote')}
       </p>
     </form>
   )

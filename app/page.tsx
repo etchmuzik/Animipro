@@ -7,7 +7,7 @@ import { motion, AnimatePresence } from 'framer-motion'
 import {
   ArrowRight, Check, Menu, X, Star, Users, Calendar,
   BarChart3, Bell, Shield, ChevronRight, Building2,
-  TrendingUp, Globe, Zap, CheckCircle2, Phone, Mail,
+  TrendingUp, Globe, Zap, CheckCircle2, Mail,
   LayoutDashboard, ClipboardList, Megaphone, PartyPopper,
   Activity, UserCheck, BarChart2, CalendarCheck,
   MapPin, Waves, Fish, Palmtree, Anchor, Sunset,
@@ -19,6 +19,7 @@ import { PWAInstallPrompt } from '@/components/pwa-install-prompt'
 import { HomepageDemo } from '@/components/homepage-demo'
 import { LanguageSwitcher } from '@/components/language-switcher'
 import { useTranslation } from '@/lib/i18n'
+import { SALES_EMAIL, field, salesMailto } from '@/lib/sales-email'
 
 // ─── STATIC DATA ──────────────────────────────────────────────────────────────
 
@@ -267,6 +268,7 @@ function CheckoutModal({
   const [step, setStep] = useState<'form' | 'payment' | 'done'>('form')
   const [form, setForm] = useState({ name: '', hotel: '', email: '', phone: '' })
   const [hosted, setHosted] = useState<'self' | 'starter' | 'pro'>('self')
+  const [order, setOrder] = useState({ payment: '', mailto: '' })
   const canContinue = form.name.trim().length > 0 && form.email.includes('@')
 
   if (!tier) return null
@@ -278,6 +280,31 @@ function CheckoutModal({
   ]
   const hostedLabel = hostedOptions.find(h => h.key === hosted)!.label
   const hostedPrice = hostedOptions.find(h => h.key === hosted)!.price
+
+  // Opens the buyer's email app with the order filled in. No payment is taken
+  // here, and nothing is sent until the buyer presses send there.
+  function emailOrder(payment: string) {
+    if (!tier) return
+    const billing = mode === 'oneTime' ? 'One-off' : mode === 'annual' ? 'Annual' : 'Monthly'
+    const per = mode === 'oneTime' ? '' : mode === 'annual' ? ' per month, billed annually' : ' per month'
+    const link = salesMailto(`Order: ${tier.name}, ${field(form.hotel.trim() || form.name)}`, [
+      'New order request from animipro.online',
+      '',
+      `Name: ${field(form.name)}`,
+      `Hotel / company: ${field(form.hotel)}`,
+      `Email: ${field(form.email)}`,
+      `WhatsApp: ${field(form.phone)}`,
+      '',
+      `Plan: ${tier.name}`,
+      `Billing: ${billing}`,
+      `Price: ${formatUsd(getTierPriceUsd(tier, mode))} USD${per}`,
+      `Hosting: ${hostedLabel} (${hostedPrice})`,
+      `Payment method: ${payment}`,
+    ])
+    setOrder({ payment, mailto: link })
+    setStep('done')
+    window.location.href = link
+  }
 
   return (
     <div className="fixed inset-0 z-[200] flex items-center justify-center p-4">
@@ -310,7 +337,7 @@ function CheckoutModal({
           {[
             { key: 'form',    label: '1. Your Details' },
             { key: 'payment', label: '2. Payment' },
-            { key: 'done',    label: '3. Confirm' },
+            { key: 'done',    label: '3. Send' },
           ].map(s => (
             <div
               key={s.key}
@@ -404,11 +431,11 @@ function CheckoutModal({
               {[
                 { label: 'InstaPay / Bank Transfer', sub: 'Instant EGP bank transfer. License in 2 hours.', icon: Banknote },
                 { label: 'Vodafone Cash',             sub: 'Mobile wallet. License delivered instantly.',     icon: Smartphone },
-                { label: 'Credit / Debit Card',       sub: 'Visa or Mastercard, secure online payment',      icon: CreditCard },
+                { label: 'Credit / Debit Card',       sub: 'Visa or Mastercard',                           icon: CreditCard },
               ].map(m => (
                 <button
                   key={m.label}
-                  onClick={() => setStep('done')}
+                  onClick={() => emailOrder(m.label)}
                   className="w-full flex items-center gap-4 border border-border rounded-xl p-4 hover:border-primary/50 hover:bg-[#f0fdff] text-left transition-all group active:scale-[0.98]"
                 >
                   <div className="w-10 h-10 rounded-xl bg-brand-navy/5 flex items-center justify-center shrink-0 group-hover:bg-primary/10 transition-colors">
@@ -421,6 +448,9 @@ function CheckoutModal({
                   <ChevronRight className="w-4 h-4 text-slate-400 shrink-0 group-hover:text-primary transition-colors" />
                 </button>
               ))}
+              <p className="text-xs text-muted-foreground leading-relaxed">
+                Opens your email app with your order filled in. Nothing is sent until you press send there, and no payment is taken here.
+              </p>
               <button
                 onClick={() => setStep('form')}
                 className="text-xs text-slate-400 hover:text-brand-navy w-full text-center pt-2 transition-colors"
@@ -432,15 +462,15 @@ function CheckoutModal({
 
           {step === 'done' && (
             <div className="text-center py-6">
-              <div className="w-16 h-16 bg-green-50 border-2 border-green-200 rounded-full flex items-center justify-center mx-auto mb-5">
-                <CheckCircle2 className="w-8 h-8 text-green-500" />
+              <div className="w-16 h-16 bg-primary/5 ring-1 ring-primary/20 rounded-full flex items-center justify-center mx-auto mb-5">
+                <Mail className="w-8 h-8 text-primary" />
               </div>
-              <p className="text-xl font-black text-brand-navy mb-2">Order Received</p>
+              <p className="text-xl font-black text-brand-navy mb-2">Your order isn&apos;t sent yet</p>
               <p className="text-sm text-muted-foreground mb-1 leading-relaxed">
-                Thank you, <strong className="text-brand-navy">{form.name || 'there'}</strong>.
+                Thank you, <strong className="text-brand-navy">{form.name || 'there'}</strong>. Press send in your email app to place it.
               </p>
               <p className="text-sm text-muted-foreground mb-6 leading-relaxed">
-                We will contact you at <strong className="text-brand-navy">{form.phone || form.email}</strong> within 2 hours to confirm payment and deliver your license key.
+                Once it&apos;s sent, we will contact you at <strong className="text-brand-navy">{form.phone || form.email}</strong> within 2 hours to confirm payment and deliver your license key.
               </p>
               <div className="bg-[#f8fafc] border border-border rounded-xl p-4 mb-6 text-left space-y-1.5">
                 <p className="text-xs font-bold text-slate-600 uppercase tracking-widest mb-2">Order Details</p>
@@ -462,12 +492,23 @@ function CheckoutModal({
                   <span className="text-muted-foreground">Recurring</span>
                   <span className={cn('font-bold tabular-nums', hosted === 'self' ? 'text-muted-foreground' : 'text-primary')}>{hostedPrice}</span>
                 </div>
+                <div className="flex justify-between text-sm">
+                  <span className="text-muted-foreground">Payment</span>
+                  <span className="font-bold text-brand-navy">{order.payment}</span>
+                </div>
               </div>
-              <button
-                onClick={onClose}
-                className="bg-brand-navy text-white font-black px-10 py-3 rounded-xl hover:bg-brand-navy-elev1 transition-colors text-sm w-full active:scale-[0.98]"
+              <a
+                href={order.mailto}
+                className="block bg-brand-navy text-white font-black px-10 py-3 rounded-xl hover:bg-brand-navy-elev1 transition-colors text-sm w-full active:scale-[0.98]"
               >
-                Done
+                Open the email again
+              </a>
+              <p className="text-xs text-muted-foreground mt-3">Nothing opened? Write to {SALES_EMAIL}</p>
+              <button
+                onClick={() => setStep('form')}
+                className="text-xs text-slate-400 hover:text-brand-navy w-full text-center pt-2 transition-colors"
+              >
+                Change my details
               </button>
             </div>
           )}
@@ -1652,7 +1693,26 @@ function PricingSection({ onBuy }: PricingSectionProps) {
 // ─── CONTACT ──────────────────────────────────────────────────────────────────
 
 function ContactSection() {
-  const [sent, setSent] = useState(false)
+  // The mailto link built from the form. Nothing is sent from the site itself:
+  // the visitor sends the message from their own email app.
+  const [mailto, setMailto] = useState<string | null>(null)
+
+  function openEmail(e: React.FormEvent<HTMLFormElement>) {
+    e.preventDefault()
+    const form = e.currentTarget
+    const value = (id: string) =>
+      (form.querySelector(`#${id}`) as HTMLInputElement | HTMLTextAreaElement).value.trim()
+    const subject = `Animipro enquiry from ${value('cf-hotel')}`
+    const link = salesMailto(subject, [
+      `Name: ${value('cf-name')}`,
+      `Hotel / company: ${value('cf-hotel')}`,
+      `Email: ${value('cf-email')}`,
+      '',
+      value('cf-msg'),
+    ])
+    setMailto(link)
+    window.location.href = link
+  }
 
   const headingVariants = {
     hidden: { opacity: 0, x: -30 },
@@ -1707,8 +1767,7 @@ function ContactSection() {
             </p>
             <div className="space-y-5">
               {[
-                { icon: Phone,     label: 'WhatsApp',  value: '+20 100 000 0000',          href: 'https://wa.me/20100000000' },
-                { icon: Mail,      label: 'Email',     value: 'sales@animipro.online',          href: 'mailto:sales@animipro.online' },
+                { icon: Mail,      label: 'Email',     value: SALES_EMAIL,                      href: `mailto:${SALES_EMAIL}` },
                 { icon: Building2, label: 'Offices',   value: 'Sharm El Sheikh & Hurghada', href: undefined },
               ].map(c => (
                 <div key={c.label} className="flex items-center gap-4">
@@ -1737,51 +1796,53 @@ function ContactSection() {
             viewport={{ once: true }}
             transition={{ duration: 0.6 }}
           >
-            {sent ? (
-              <div className="text-center py-10">
-                <div className="w-16 h-16 bg-green-50 border-2 border-green-200 rounded-full flex items-center justify-center mx-auto mb-5">
-                  <CheckCircle2 className="w-8 h-8 text-green-500" />
-                </div>
-                <p className="text-xl font-black text-brand-navy mb-2">Message sent!</p>
-                <p className="text-muted-foreground text-sm leading-relaxed">We will get back to you within 2 hours during business hours.</p>
-              </div>
-            ) : (
-              <form onSubmit={e => { e.preventDefault(); setSent(true) }} className="space-y-4">
-                <p className="font-black text-brand-navy text-lg mb-6">Send us a message</p>
-                {[
-                  { id: 'cf-name',  label: 'Your Name',        placeholder: 'Mohamed Ahmed',              type: 'text'  },
-                  { id: 'cf-hotel', label: 'Hotel / Company',  placeholder: 'Grand Seas Resort, Hurghada', type: 'text'  },
-                  { id: 'cf-email', label: 'Email Address',    placeholder: 'you@resort.com',              type: 'email' },
-                ].map(f => (
-                  <div key={f.id}>
-                    <label htmlFor={f.id} className="text-xs font-bold text-slate-600 mb-1.5 block">{f.label}</label>
-                    <input
-                      id={f.id}
-                      type={f.type}
-                      placeholder={f.placeholder}
-                      required
-                      className="w-full border border-border rounded-xl px-4 py-2.5 text-base sm:text-sm text-brand-navy focus:outline-none focus:ring-2 focus:ring-primary/30 focus:border-primary transition-colors placeholder:text-slate-300"
-                    />
-                  </div>
-                ))}
-                <div>
-                  <label htmlFor="cf-msg" className="text-xs font-bold text-slate-600 mb-1.5 block">Message</label>
-                  <textarea
-                    id="cf-msg"
-                    rows={4}
-                    placeholder="Tell us about your hotel and team size..."
+            <form onSubmit={openEmail} className="space-y-4">
+              <p className="font-black text-brand-navy text-lg mb-6">Send us a message</p>
+              {[
+                { id: 'cf-name',  label: 'Your Name',        placeholder: 'Mohamed Ahmed',              type: 'text'  },
+                { id: 'cf-hotel', label: 'Hotel / Company',  placeholder: 'Grand Seas Resort, Hurghada', type: 'text'  },
+                { id: 'cf-email', label: 'Email Address',    placeholder: 'you@resort.com',              type: 'email' },
+              ].map(f => (
+                <div key={f.id}>
+                  <label htmlFor={f.id} className="text-xs font-bold text-slate-600 mb-1.5 block">{f.label}</label>
+                  <input
+                    id={f.id}
+                    type={f.type}
+                    placeholder={f.placeholder}
                     required
-                    className="w-full border border-border rounded-xl px-4 py-2.5 text-base sm:text-sm text-brand-navy focus:outline-none focus:ring-2 focus:ring-primary/30 focus:border-primary transition-colors resize-none placeholder:text-slate-300"
+                    className="w-full border border-border rounded-xl px-4 py-2.5 text-base sm:text-sm text-brand-navy focus:outline-none focus:ring-2 focus:ring-primary/30 focus:border-primary transition-colors placeholder:text-slate-300"
                   />
                 </div>
-                <button
-                  type="submit"
-                  className="w-full bg-brand-navy hover:bg-brand-navy-elev1 text-white font-black py-3.5 rounded-xl transition-colors text-sm active:scale-[0.98]"
-                >
-                  Send Message
-                </button>
-              </form>
-            )}
+              ))}
+              <div>
+                <label htmlFor="cf-msg" className="text-xs font-bold text-slate-600 mb-1.5 block">Message</label>
+                <textarea
+                  id="cf-msg"
+                  rows={4}
+                  maxLength={1000}
+                  placeholder="Tell us about your hotel and team size..."
+                  required
+                  className="w-full border border-border rounded-xl px-4 py-2.5 text-base sm:text-sm text-brand-navy focus:outline-none focus:ring-2 focus:ring-primary/30 focus:border-primary transition-colors resize-none placeholder:text-slate-300"
+                />
+              </div>
+              <button
+                type="submit"
+                className="w-full bg-brand-navy hover:bg-brand-navy-elev1 text-white font-black py-3.5 rounded-xl transition-colors text-sm active:scale-[0.98]"
+              >
+                Continue in email
+              </button>
+              <p role="status" className="text-muted-foreground text-sm leading-relaxed">
+                {mailto ? (
+                  <>
+                    Not sent yet: press send in your email app to reach us. Nothing opened?{' '}
+                    <a href={mailto} className="text-brand-navy font-bold hover:text-primary transition-colors">Open the email again</a>
+                    {' '}or write to {SALES_EMAIL}.
+                  </>
+                ) : (
+                  'Opens your email app with this message filled in. Nothing is sent until you press send there.'
+                )}
+              </p>
+            </form>
           </motion.div>
         </div>
       </div>
