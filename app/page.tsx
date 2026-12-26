@@ -1651,8 +1651,30 @@ function PricingSection({ onBuy }: PricingSectionProps) {
 
 // ─── CONTACT ──────────────────────────────────────────────────────────────────
 
+const SALES_EMAIL = 'sales@animipro.online'
+
 function ContactSection() {
-  const [sent, setSent] = useState(false)
+  // The mailto link built from the form. Nothing is sent from the site itself:
+  // the visitor sends the message from their own email app.
+  const [mailto, setMailto] = useState<string | null>(null)
+
+  function openEmail(e: React.FormEvent<HTMLFormElement>) {
+    e.preventDefault()
+    const form = e.currentTarget
+    const value = (id: string) =>
+      (form.querySelector(`#${id}`) as HTMLInputElement | HTMLTextAreaElement).value.trim()
+    const subject = `Animipro enquiry from ${value('cf-hotel')}`
+    const body = [
+      `Name: ${value('cf-name')}`,
+      `Hotel / company: ${value('cf-hotel')}`,
+      `Email: ${value('cf-email')}`,
+      '',
+      value('cf-msg').replace(/\r?\n/g, '\r\n'),
+    ].join('\r\n')
+    const link = `mailto:${SALES_EMAIL}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`
+    setMailto(link)
+    window.location.href = link
+  }
 
   const headingVariants = {
     hidden: { opacity: 0, x: -30 },
@@ -1707,7 +1729,7 @@ function ContactSection() {
             </p>
             <div className="space-y-5">
               {[
-                { icon: Mail,      label: 'Email',     value: 'sales@animipro.online',          href: 'mailto:sales@animipro.online' },
+                { icon: Mail,      label: 'Email',     value: SALES_EMAIL,                      href: `mailto:${SALES_EMAIL}` },
                 { icon: Building2, label: 'Offices',   value: 'Sharm El Sheikh & Hurghada', href: undefined },
               ].map(c => (
                 <div key={c.label} className="flex items-center gap-4">
@@ -1736,51 +1758,53 @@ function ContactSection() {
             viewport={{ once: true }}
             transition={{ duration: 0.6 }}
           >
-            {sent ? (
-              <div className="text-center py-10">
-                <div className="w-16 h-16 bg-green-50 border-2 border-green-200 rounded-full flex items-center justify-center mx-auto mb-5">
-                  <CheckCircle2 className="w-8 h-8 text-green-500" />
-                </div>
-                <p className="text-xl font-black text-brand-navy mb-2">Message sent!</p>
-                <p className="text-muted-foreground text-sm leading-relaxed">We will get back to you within 2 hours during business hours.</p>
-              </div>
-            ) : (
-              <form onSubmit={e => { e.preventDefault(); setSent(true) }} className="space-y-4">
-                <p className="font-black text-brand-navy text-lg mb-6">Send us a message</p>
-                {[
-                  { id: 'cf-name',  label: 'Your Name',        placeholder: 'Mohamed Ahmed',              type: 'text'  },
-                  { id: 'cf-hotel', label: 'Hotel / Company',  placeholder: 'Grand Seas Resort, Hurghada', type: 'text'  },
-                  { id: 'cf-email', label: 'Email Address',    placeholder: 'you@resort.com',              type: 'email' },
-                ].map(f => (
-                  <div key={f.id}>
-                    <label htmlFor={f.id} className="text-xs font-bold text-slate-600 mb-1.5 block">{f.label}</label>
-                    <input
-                      id={f.id}
-                      type={f.type}
-                      placeholder={f.placeholder}
-                      required
-                      className="w-full border border-border rounded-xl px-4 py-2.5 text-base sm:text-sm text-brand-navy focus:outline-none focus:ring-2 focus:ring-primary/30 focus:border-primary transition-colors placeholder:text-slate-300"
-                    />
-                  </div>
-                ))}
-                <div>
-                  <label htmlFor="cf-msg" className="text-xs font-bold text-slate-600 mb-1.5 block">Message</label>
-                  <textarea
-                    id="cf-msg"
-                    rows={4}
-                    placeholder="Tell us about your hotel and team size..."
+            <form onSubmit={openEmail} className="space-y-4">
+              <p className="font-black text-brand-navy text-lg mb-6">Send us a message</p>
+              {[
+                { id: 'cf-name',  label: 'Your Name',        placeholder: 'Mohamed Ahmed',              type: 'text'  },
+                { id: 'cf-hotel', label: 'Hotel / Company',  placeholder: 'Grand Seas Resort, Hurghada', type: 'text'  },
+                { id: 'cf-email', label: 'Email Address',    placeholder: 'you@resort.com',              type: 'email' },
+              ].map(f => (
+                <div key={f.id}>
+                  <label htmlFor={f.id} className="text-xs font-bold text-slate-600 mb-1.5 block">{f.label}</label>
+                  <input
+                    id={f.id}
+                    type={f.type}
+                    placeholder={f.placeholder}
                     required
-                    className="w-full border border-border rounded-xl px-4 py-2.5 text-base sm:text-sm text-brand-navy focus:outline-none focus:ring-2 focus:ring-primary/30 focus:border-primary transition-colors resize-none placeholder:text-slate-300"
+                    className="w-full border border-border rounded-xl px-4 py-2.5 text-base sm:text-sm text-brand-navy focus:outline-none focus:ring-2 focus:ring-primary/30 focus:border-primary transition-colors placeholder:text-slate-300"
                   />
                 </div>
-                <button
-                  type="submit"
-                  className="w-full bg-brand-navy hover:bg-brand-navy-elev1 text-white font-black py-3.5 rounded-xl transition-colors text-sm active:scale-[0.98]"
-                >
-                  Send Message
-                </button>
-              </form>
-            )}
+              ))}
+              <div>
+                <label htmlFor="cf-msg" className="text-xs font-bold text-slate-600 mb-1.5 block">Message</label>
+                <textarea
+                  id="cf-msg"
+                  rows={4}
+                  maxLength={1000}
+                  placeholder="Tell us about your hotel and team size..."
+                  required
+                  className="w-full border border-border rounded-xl px-4 py-2.5 text-base sm:text-sm text-brand-navy focus:outline-none focus:ring-2 focus:ring-primary/30 focus:border-primary transition-colors resize-none placeholder:text-slate-300"
+                />
+              </div>
+              <button
+                type="submit"
+                className="w-full bg-brand-navy hover:bg-brand-navy-elev1 text-white font-black py-3.5 rounded-xl transition-colors text-sm active:scale-[0.98]"
+              >
+                Continue in email
+              </button>
+              <p role="status" className="text-muted-foreground text-sm leading-relaxed">
+                {mailto ? (
+                  <>
+                    Not sent yet: press send in your email app to reach us. Nothing opened?{' '}
+                    <a href={mailto} className="text-brand-navy font-bold hover:text-primary transition-colors">Open the email again</a>
+                    {' '}or write to {SALES_EMAIL}.
+                  </>
+                ) : (
+                  'Opens your email app with this message filled in. Nothing is sent until you press send there.'
+                )}
+              </p>
+            </form>
           </motion.div>
         </div>
       </div>
