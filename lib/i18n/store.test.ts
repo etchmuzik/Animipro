@@ -51,7 +51,7 @@ describe('translate()', () => {
   })
 
   it('interpolates named placeholders', () => {
-    expect(translate('en', 'careers.successBody', { name: 'Sofia' })).toContain('Sofia')
+    expect(translate('en', 'careers.notSentBody', { name: 'Sofia' })).toContain('Sofia')
     expect(translate('en', 'sidebar.hotelsAcross', { count: 147, companies: 12 }))
       .toBe('147 hotels across 12 companies')
   })

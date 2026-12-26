@@ -5,13 +5,13 @@ import Link from 'next/link'
 import { motion } from 'framer-motion'
 import {
   ArrowLeft, ArrowRight, Sun, Waves, Music, Baby, LifeBuoy,
-  Globe, Sparkles, CheckCircle2, Upload, X, Plane, HeartHandshake, Trophy,
+  Globe, Sparkles, Mail, Upload, Plane, HeartHandshake, Trophy,
 } from 'lucide-react'
 import { PWAInstallPrompt } from '@/components/pwa-install-prompt'
 import { LanguageSwitcher } from '@/components/language-switcher'
-import { saveBlob } from '@/lib/media-store'
 import { addApplication, EMAIL_PATTERN, type ApplicantRole } from '@/lib/applications'
-import { useTranslation } from '@/lib/i18n'
+import { translate, useTranslation } from '@/lib/i18n'
+import { field, salesMailto } from '@/lib/sales-email'
 import { cn } from '@/lib/utils'
 
 // Exponential ease-out — same brand-law curve as the homepage hero.
@@ -87,9 +87,9 @@ function splitList(value: string): string[] {
 function ApplyForm({ initialRole }: { initialRole: ApplicantRole }) {
   const { t } = useTranslation()
   const [form, setForm] = useState<FormState>({ ...EMPTY_FORM, role: initialRole })
-  const [file, setFile] = useState<File | null>(null)
   const [submitting, setSubmitting] = useState(false)
   const [sent, setSent] = useState(false)
+  const [mailto, setMailto] = useState('')
   const [error, setError] = useState<string | null>(null)
 
   const canSubmit =
@@ -102,20 +102,35 @@ function ApplyForm({ initialRole }: { initialRole: ApplicantRole }) {
     setForm(prev => ({ ...prev, [key]: value }))
   }
 
-  async function handleSubmit(e: React.FormEvent) {
+  // Labels stay in English whatever language the visitor reads, so the sales
+  // inbox gets the same layout every time.
+  function buildMailto() {
+    const name = `${field(form.firstName)} ${field(form.lastName)}`
+    const option = ROLE_OPTIONS.find(item => item.value === form.role)
+    const role = option ? translate('en', option.labelKey) : form.role
+    return salesMailto(`Job application: ${role}, ${name}`, [
+      'New job application from animipro.online',
+      '',
+      `Name: ${name}`,
+      `Applying for: ${role}`,
+      `Email: ${field(form.email)}`,
+      `WhatsApp / phone: ${field(form.phone)}`,
+      `Nationality: ${field(form.nationality)}`,
+      `Languages: ${field(form.languages)}`,
+      `Years of experience: ${field(form.yearsExperience)}`,
+      `Specialties: ${field(form.specialties)}`,
+      '',
+      'About me:',
+      field(form.pitch, 1000),
+    ])
+  }
+
+  function handleSubmit(e: React.FormEvent) {
     e.preventDefault()
     if (!canSubmit) return
     setSubmitting(true)
     setError(null)
     try {
-      let cvMediaId: string | undefined
-      let cvName: string | undefined
-      let cvMime: string | undefined
-      if (file) {
-        cvMediaId = await saveBlob(file)
-        cvName = file.name
-        cvMime = file.type
-      }
       addApplication({
         firstName: form.firstName.trim(),
         lastName: form.lastName.trim(),
@@ -128,11 +143,11 @@ function ApplyForm({ initialRole }: { initialRole: ApplicantRole }) {
         yearsExperience: Number(form.yearsExperience) || 0,
         pitch: form.pitch.trim(),
         hotelName: 'Any Red Sea resort',
-        cvMediaId,
-        cvName,
-        cvMime,
       })
+      const link = buildMailto()
+      setMailto(link)
       setSent(true)
+      window.location.href = link
     } catch {
       setError(t('careers.formError'))
       setSubmitting(false)
@@ -142,22 +157,29 @@ function ApplyForm({ initialRole }: { initialRole: ApplicantRole }) {
   if (sent) {
     return (
       <div className="rounded-3xl bg-white/80 ring-1 ring-[oklch(0.5_0.1_212_/_0.15)] p-8 sm:p-10 text-center shadow-[0_24px_60px_-30px_oklch(0.3_0.05_220_/_0.4)]">
-        <div className="mx-auto mb-5 grid h-16 w-16 place-items-center rounded-full bg-[oklch(0.7_0.16_150_/_0.15)] ring-2 ring-[oklch(0.65_0.16_150_/_0.3)]">
-          <CheckCircle2 className="h-8 w-8 text-[oklch(0.55_0.15_150)]" />
+        <div className="mx-auto mb-5 grid h-16 w-16 place-items-center rounded-full bg-[oklch(0.5_0.1_212_/_0.06)] ring-2 ring-[oklch(0.5_0.1_212_/_0.15)]">
+          <Mail className="h-8 w-8 text-[oklch(0.5_0.1_212)]" />
         </div>
-        <h3 className="font-display text-2xl font-extrabold text-[oklch(0.27_0.055_220)]">{t('careers.successTitle')}</h3>
+        <h3 className="font-display text-2xl font-extrabold text-[oklch(0.27_0.055_220)]">{t('careers.notSentTitle')}</h3>
         <p className="mt-3 text-[oklch(0.42_0.03_220)] leading-relaxed max-w-md mx-auto">
-          {t('careers.successBody', { name: form.firstName })}
+          {t('careers.notSentBody', { name: form.firstName.trim() })}
         </p>
+        <p className="mt-2 text-sm text-[oklch(0.5_0.03_220)]">{t('careers.nothingOpened')}</p>
         <div className="mt-7 flex flex-col sm:flex-row items-center justify-center gap-3">
-          <button
-            onClick={() => { setForm({ ...EMPTY_FORM, role: initialRole }); setFile(null); setSubmitting(false); setSent(false) }}
+          <a
+            href={mailto}
             className="rounded-2xl bg-[oklch(0.5_0.1_212)] px-6 py-3 text-sm font-bold text-white transition-colors hover:bg-[oklch(0.45_0.1_212)]"
           >
-            {t('careers.successAgain')}
+            {t('careers.openAgain')}
+          </a>
+          <button
+            onClick={() => { setSubmitting(false); setSent(false) }}
+            className="text-sm font-semibold text-[oklch(0.42_0.03_220)] hover:text-[oklch(0.27_0.055_220)] transition-colors"
+          >
+            {t('careers.changeDetails')}
           </button>
           <Link href="/" className="text-sm font-semibold text-[oklch(0.42_0.03_220)] hover:text-[oklch(0.27_0.055_220)] transition-colors">
-            {t('careers.successHome')}
+            {t('careers.backHome')}
           </Link>
         </div>
       </div>
@@ -223,6 +245,7 @@ function ApplyForm({ initialRole }: { initialRole: ApplicantRole }) {
         <textarea
           id="ap-pitch"
           rows={4}
+          maxLength={1000}
           className={cn(fieldCls, 'resize-none')}
           value={form.pitch}
           onChange={e => update('pitch', e.target.value)}
@@ -230,29 +253,13 @@ function ApplyForm({ initialRole }: { initialRole: ApplicantRole }) {
         />
       </div>
 
-      {/* Optional CV / intro media upload */}
+      {/* An email link can't carry a file, so the applicant attaches it there */}
       <div className="mt-4">
         <label className={labelCls}>{t('careers.formCv')}</label>
-        {file ? (
-          <div className="flex items-center gap-3 rounded-xl border border-[oklch(0.5_0.1_212_/_0.25)] bg-[oklch(0.5_0.1_212_/_0.06)] px-4 py-3">
-            <Upload className="h-4 w-4 text-[oklch(0.45_0.09_210)] shrink-0" />
-            <span className="flex-1 truncate text-sm font-medium text-[oklch(0.3_0.05_220)]">{file.name}</span>
-            <button type="button" onClick={() => setFile(null)} className="grid h-6 w-6 place-items-center rounded-full text-[oklch(0.5_0.03_220)] hover:bg-[oklch(0.4_0.04_215_/_0.1)]" aria-label="Remove file">
-              <X className="h-3.5 w-3.5" />
-            </button>
-          </div>
-        ) : (
-          <label className="flex cursor-pointer items-center gap-3 rounded-xl border border-dashed border-[oklch(0.4_0.04_215_/_0.3)] bg-white/40 px-4 py-3 text-sm text-[oklch(0.5_0.03_220)] transition-colors hover:border-[oklch(0.5_0.1_212_/_0.5)] hover:text-[oklch(0.45_0.09_210)]">
-            <Upload className="h-4 w-4 shrink-0" />
-            <span>{t('careers.formCvAttach')}</span>
-            <input
-              type="file"
-              accept=".pdf,image/*,video/*"
-              className="hidden"
-              onChange={e => setFile(e.target.files?.[0] ?? null)}
-            />
-          </label>
-        )}
+        <div className="flex items-center gap-3 rounded-xl border border-dashed border-[oklch(0.4_0.04_215_/_0.3)] bg-white/40 px-4 py-3 text-sm text-[oklch(0.5_0.03_220)]">
+          <Upload className="h-4 w-4 shrink-0" />
+          <span>{t('careers.formCvAttach')}</span>
+        </div>
       </div>
 
       {error && <p className="mt-4 text-sm font-medium text-[oklch(0.55_0.2_25)]">{error}</p>}
@@ -262,11 +269,11 @@ function ApplyForm({ initialRole }: { initialRole: ApplicantRole }) {
         disabled={!canSubmit}
         className="group mt-6 flex w-full items-center justify-center gap-2 rounded-2xl bg-[oklch(0.5_0.1_212)] px-7 py-4 text-base font-bold text-white shadow-[0_14px_30px_-12px_oklch(0.5_0.1_212_/_0.7)] transition-all hover:bg-[oklch(0.45_0.1_212)] active:translate-y-px disabled:cursor-not-allowed disabled:opacity-50"
       >
-        {submitting ? t('careers.formSubmitting') : t('careers.formSubmit')}
+        {t('careers.formSubmit')}
         {!submitting && <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-1" />}
       </button>
       <p className="mt-3 text-center text-mini text-[oklch(0.55_0.03_220)]">
-        {t('careers.formDemoNote')}
+        {t('careers.formNote')}
       </p>
     </form>
   )
